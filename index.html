@@ -418,7 +418,9 @@
        centering translate. */
     .avatar-overlay-slot {
       position:absolute; top:50%; left:50%;
-      transform:translate(calc(-50% + var(--avatar-dx, 0px)), calc(-50% + var(--avatar-dy, 0px)));
+      /* The sideways offset is kept inside the screen: set on a wide
+         window, 130px pushed it past the edge of a 320px phone. */
+      transform:translate(calc(-50% + clamp(calc(40px - 50vw), var(--avatar-dx, 0px), calc(50vw - 40px))), calc(-50% + var(--avatar-dy, 0px)));
       z-index:2;
     }
     #view-home.home-edit .avatar-overlay-slot {
@@ -690,19 +692,19 @@
     .card-grid {
       margin-inline:-4px;
       display:grid;
-      /* Always 3 stretchy columns by default — the original mobile
-         behavior, unchanged. The fixed-width auto-fill (below, 540px+)
-         is what lets a widened desktop shell fit more same-size
-         columns; below 540px #app is always the raw viewport width, so
-         forcing that same fixed 154.67px card there could squeeze the
-         row down to 2 columns on an actual phone instead of 3. */
-      grid-template-columns:repeat(3,1fr);
+      /* Three on a phone and a tablet, four from 1024px. The cards stretch to fill
+         their column, and the gaps grow with the screen, wider between
+         rows than between columns so each title sits with its card. */
+      grid-template-columns:repeat(3, minmax(0, 1fr));
       gap:12px;
       margin-bottom:40px;
       padding:6px 4px;
     }
-    @media (min-width:540px) {
-      .card-grid { grid-template-columns:repeat(auto-fill, 154.67px); justify-content:start; }
+    @media (min-width:521px) {
+      .card-grid { gap:24px 16px; }
+    }
+    @media (min-width:1024px) {
+      .card-grid { grid-template-columns:repeat(4, minmax(0, 1fr)); gap:clamp(28px, 3vw, 44px) clamp(14px, 1.6vw, 24px); }
     }
 
     /* ── Home view toggle — switches Works/Projects between the plain
@@ -3308,6 +3310,9 @@
     .tstack-row { display:flex; align-items:stretch; gap:8px; }
     .tstack-rail { display:flex; flex-direction:column; align-items:center; align-self:stretch; }
     .tstack-rail .tstack-plate { margin:0; }
+    /* Smaller than the icons in the header, on the same centre line. */
+    .tstack-rail { width:28px; --ts-plate:21px; }
+    .tstack-rail + .tstack-text { padding-top:2px; }
     .tstack-line { width:1px; flex:1; min-height:16px; background:rgba(0,0,0,.12); }
     body.dark .tstack-line { background:rgba(255,255,255,.14); }
     .tstack-text { flex:1; min-width:0; padding-top:6px; padding-bottom:10px; }
@@ -4055,6 +4060,82 @@
       box-shadow:0 8px 24px rgba(0,0,0,.28);
     }
     .move-menu.open { display:flex; animation:fadeUp .15s ease both; }
+    /* Gallery layout (see isGalleryBoard). */
+    /* Rows are centred, like a gallery wall: a row that isn't full sits in
+       the middle instead of hanging off the left. A block's width is its
+       share of the columns (--gs, its size), adjusted so pictures of
+       different shapes take up about the same area. */
+    #block-list.gallery {
+      --g-n:var(--g-m, 2);
+      display:flex !important; flex-wrap:wrap; justify-content:center; align-items:center;
+      gap:0 var(--g-col) !important;
+      width:auto !important; margin-left:0 !important; margin-right:0 !important; height:auto !important;
+    }
+    @media (min-width:720px) { #block-list.gallery { --g-n:var(--g-t, 3); } }
+    @media (min-width:1024px) { #block-list.gallery { --g-n:var(--g-d, 4); } }
+    #block-list.gallery > .block {
+      --gs:var(--gs-m, 1);
+      position:relative !important; left:auto !important; top:auto !important; margin:0 !important;
+      flex:0 0 auto; min-width:0; max-width:100% !important;
+      width:calc((100% - (var(--g-n) - 1) * var(--g-col)) / var(--g-n) * var(--gs) + (var(--gs) - 1) * var(--g-col)) !important;
+    }
+    @media (min-width:720px) { #block-list.gallery > .block { --gs:var(--gs-t, 1); } }
+    @media (min-width:1024px) { #block-list.gallery > .block { --gs:var(--gs-d, 1); } }
+    #block-list.gallery > .block .media-wrap { max-width:none !important; width:100% !important; margin:0 !important; }
+    /* Its share of the columns, times how much its shape needs to look as
+       big as its neighbours (--g-f, see galleryFit). */
+    #block-list.gallery:not(.g-fixed) > .block.g-tile {
+      width:min(100%, calc(((100% - (var(--g-n) - 1) * var(--g-col)) / var(--g-n) * var(--gs) + (var(--gs) - 1) * var(--g-col)) * var(--g-f, 1))) !important;
+    }
+    /* Ends a row at the chosen column count (see galleryBreaks), and is the
+       space between rows: small inside a project (picture, its text, its
+       tools), larger before the next project's pictures. */
+    #block-list.gallery > .g-break { flex:0 0 100%; height:var(--g-row); }
+    #block-list.gallery > .g-break.g-near { height:4px; }
+    #block-list.gallery > .g-break.g-far { height:calc(var(--g-row) * 1.6); }
+    #block-list.gallery .block-toolstack { margin-bottom:0; }
+    /* Text, tools and avatars sit in one narrow column in the middle of the
+       board and read from its left edge, the same edge for every project. */
+    #block-list.gallery .block-body > .block-text,
+    #block-list.gallery .block-body > .block-toolstack,
+    #block-list.gallery .block-body > .block-avatars { width:100%; max-width:480px; margin-inline:auto; }
+    #block-list.gallery .block-body > .block-text { text-wrap:pretty; }
+    #block-list.gallery.g-fixed > .block.g-tile .media-inner { aspect-ratio:var(--g-ratio) !important; height:auto !important; }
+    #block-list.gallery.g-fixed > .block.g-tile .media-inner > img,
+    #block-list.gallery.g-fixed > .block.g-tile .media-inner > video { width:100%; height:100%; object-fit:cover; }
+    #block-list.gallery .resize-corner { display:none !important; }
+    #block-list.gallery .g-size {
+      position:absolute; top:8px; right:8px; z-index:20; display:flex; align-items:center; gap:2px;
+      padding:2px; border-radius:999px; background:rgba(26,23,20,.85); color:#fff;
+      font:500 11px/1 var(--font-body); opacity:0; transition:opacity .15s;
+    }
+    #block-list.gallery > .block:hover .g-size { opacity:1; }
+    #block-list.gallery .g-size button { border:0; background:none; color:#fff; width:22px; height:22px; border-radius:50%; cursor:pointer; font-size:14px; line-height:1; }
+    #block-list.gallery .g-size button:hover { background:rgba(255,255,255,.16); }
+    #block-list.gallery .g-size span { padding:0 4px; opacity:.8; }
+    #block-list.gallery > .block.g-wide .media-wrap { max-width:none !important; width:100% !important; margin:0 !important; }
+    #block-list.gallery .g-wide-btn {
+      position:absolute; top:8px; left:8px; z-index:20; border:0; border-radius:999px; cursor:pointer;
+      padding:5px 10px; font:500 11px/1 var(--font-body); color:#fff; background:rgba(26,23,20,.82);
+      opacity:0; transition:opacity .15s;
+    }
+    #block-list.gallery > .block:hover .g-wide-btn { opacity:1; }
+    #block-list.gallery > .block.g-dragging { z-index:50; opacity:.85; transition:none; }
+    #block-list.gallery > .block.g-drop-before { box-shadow:-4px 0 0 0 #3b82f6; }
+    #block-list.gallery > .block.g-drop-after  { box-shadow:4px 0 0 0 #3b82f6; }
+    #block-list.gallery > .block:not(.g-tile).g-drop-before { box-shadow:0 -4px 0 0 #3b82f6; }
+    #block-list.gallery > .block:not(.g-tile).g-drop-after  { box-shadow:0 4px 0 0 #3b82f6; }
+    #board-layout-bar {
+      display:flex; flex-direction:column; gap:8px; margin:0 0 18px; padding:10px 12px; border-radius:14px;
+      background:rgba(26,23,20,.94); color:#fff; font:500 12px/1 var(--font-body);
+    }
+    #board-layout-bar .blb-row { display:flex; align-items:center; flex-wrap:wrap; gap:6px 8px; }
+    #board-layout-bar .blb-lbl { opacity:.55; font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; margin-left:4px; }
+    #board-layout-bar .blb-seg { display:inline-flex; background:rgba(255,255,255,.08); border-radius:8px; padding:2px; }
+    #board-layout-bar .blb-seg button { border:0; background:none; color:#fff; font:inherit; padding:6px 9px; border-radius:6px; cursor:pointer; opacity:.7; }
+    #board-layout-bar .blb-seg button:hover { opacity:1; }
+    #board-layout-bar .blb-seg button.on { background:#fff; color:#1a1714; opacity:1; }
+    #board-layout-bar .blb-hint { opacity:.5; font-size:11px; font-weight:400; line-height:1.4; }
     /* Several blocks at once (see blkSel). */
     #block-list .blk-selected .media-inner,
     #block-list .blk-selected:not(:has(.media-inner)) { outline:2px solid #3b82f6; outline-offset:3px; border-radius:12px; }
@@ -5563,6 +5644,11 @@
       display:flex; align-items:center; gap:14px;
       z-index:200;
     }
+    /* A phone on its side: the bar is a sixth of the screen's height at
+       full size, so it is set smaller and lower there. */
+    @media (max-height:480px) and (orientation:landscape) {
+      #bottom-nav { bottom:14px; transform:translateX(-50%) scale(.82); transform-origin:50% 100%; }
+    }
     .bottom-nav-group {
       position:relative;
       background:rgba(253,251,248,.72);
@@ -5750,6 +5836,9 @@
     @media (max-width:539px) {
       #bottom-nav { gap:10px; }
       .bottom-nav-group { padding:12px 18px; gap:18px; }
+      /* Three more buttons when signed in, so tighter to fit the phone. */
+      body.is-admin #bottom-nav { gap:6px; }
+      body.is-admin .bottom-nav-group { padding:12px 11px; gap:11px; }
       .nav-btn { width:20px; height:20px; }
       .nav-btn svg { width:20px; height:20px; }
       .nav-lottie-icon { width:20px; height:20px; }
@@ -8887,6 +8976,7 @@ function relayoutBlockGrid() {
   const list = document.getElementById('block-list');
   if (!list) return;
   const bentoProj = PROJECTS[activeKey];
+  if (isGalleryBoard(bentoProj)) { galleryBreaks(list); return; }   // widths come from CSS there
   if (isBentoBoard(bentoProj)) {
     // Width changed, so the cell changed, so the number of cells a given
     // paragraph needs changed with it.
@@ -8954,6 +9044,7 @@ function applyBlockGrid(el, block) {
   // Bento boards place blocks themselves; column maths has nothing to say
   // there and would only write inline grid positions that fight it.
   if (isBentoBoard(PROJECTS[activeKey])) return;
+  if (isGalleryBoard(PROJECTS[activeKey])) { el.style.gridColumn = ''; return; }
   const cols  = block._cols || 6;
   const cs    = block._colStart || 1;
   const align = block._align || 'left';
@@ -10889,6 +10980,7 @@ async function saveProject(key) {
   // the row it just saved, so a board left off here comes back as the default
   // grid and its bento coordinates go unread.
   if (proj.layout) data.layout = proj.layout;
+  if (proj.gallery) data.gallery = proj.gallery;
   // Through the site's own domain like the reads (see API_READ): straight
   // to workers.dev, a larger board's save could stall part-way and be lost
   // without a word. A save that fails now says so.
@@ -14702,6 +14794,8 @@ async function loadProjects() {
     if (!row || !row.key) return;
     const blocks = (row.data && row.data.blocks) || [];
     if (PROJECTS[row.key]) PROJECTS[row.key].blocks = blocks;
+    // The board's layout travels with its blocks (see saveProject).
+    if (PROJECTS[row.key] && row.data) { PROJECTS[row.key].layout = row.data.layout; PROJECTS[row.key].gallery = row.data.gallery; }
     else PROJECTS[row.key] = { name: row.key, sub: '', blocks };
   });
 }
@@ -14910,6 +15004,7 @@ async function openProject(key) {
       // Carried over with the blocks, since the coordinates on them are only
       // meaningful to whichever layout the board was saved in.
       PROJECTS[key].layout = row.data.layout;
+      PROJECTS[key].gallery = row.data.gallery;
     }
     _projectsAt = Date.now();
   } catch(e) {}
@@ -15099,7 +15194,11 @@ function toggleEdit() {
   else if (current === 'view-exp') updateExpEditUI();
   else if (current === 'view-soon') updateNoteEditUI();
   else if (current === 'view-invoice') updateInvoiceEditUI();
-  else updateEditUI();
+  else {
+    updateEditUI();
+    // Gallery boards draw their size controls with the blocks.
+    if (current === 'view-project' && isGalleryBoard(PROJECTS[activeKey])) renderBlocks();
+  }
 }
 
 function updateExpEditUI() {
@@ -16058,6 +16157,301 @@ const BENTO_MIN_PX = 44;
 
 function isBentoBoard(proj) { return !!(proj && proj.layout === 'bento'); }
 
+/* Gallery layout (proj.layout === 'gallery'): the board's media in even
+   columns, after hdshy.com/portfolio. How many columns on a desktop
+   (1024px+), a tablet (720px+) and a phone, the gap and the shape of every
+   tile are the board's own, set from the Layout bar in edit mode
+   (proj.gallery). Text, dividers and the other wide blocks take a whole
+   row; the order is the blocks' order, and dragging a block reorders. */
+const GALLERY_DEFAULT = { d: 4, t: 3, m: 2, gap: 'm', ratio: 'auto' };
+const GALLERY_GAPS = {
+  s: ['clamp(12px, 1.8vw, 22px)', 'clamp(8px, 1vw, 12px)'],
+  m: ['clamp(20px, 3vw, 44px)', 'clamp(12px, 1.6vw, 24px)'],
+  l: ['clamp(28px, 4.4vw, 60px)', 'clamp(16px, 2.2vw, 32px)'],
+};
+const GALLERY_RATIOS = { auto: 'Original', '4/5': '4 : 5', '1/1': '1 : 1', '3/4': '3 : 4', '16/9': '16 : 9', '9/16': '9 : 16' };
+function isGalleryBoard(proj) { return !!(proj && proj.layout === 'gallery'); }
+// A smaller screen never gets more columns than a larger one: with two on a
+// desktop, the default three on a tablet left its pictures tiny.
+function galleryOf(proj) {
+  const g = Object.assign({}, GALLERY_DEFAULT, (proj && proj.gallery) || {});
+  g.t = Math.min(g.t, g.d);
+  g.m = Math.min(g.m, g.t);
+  return g;
+}
+const GALLERY_TILE_TYPES = new Set(['image', 'video', 'lottie']);
+function applyGalleryVars(list, proj) {
+  const g = galleryOf(proj);
+  const gap = GALLERY_GAPS[g.gap] || GALLERY_GAPS.m;
+  list.style.setProperty('--g-d', g.d);
+  list.style.setProperty('--g-t', g.t);
+  list.style.setProperty('--g-m', g.m);
+  list.style.setProperty('--g-row', gap[0]);
+  list.style.setProperty('--g-col', gap[1]);
+  list.classList.toggle('g-fixed', g.ratio !== 'auto');
+  if (g.ratio !== 'auto') list.style.setProperty('--g-ratio', g.ratio); else list.style.removeProperty('--g-ratio');
+}
+
+/* Edit mode: the Layout bar above a board's blocks. */
+function boardLayoutBarSync() {
+  const list = document.getElementById('block-list');
+  if (!list || !list.parentElement) return;
+  let bar = document.getElementById('board-layout-bar');
+  const on = typeof editMode !== 'undefined' && editMode && current === 'view-project' && PROJECTS[activeKey] && !isBentoBoard(PROJECTS[activeKey]);
+  if (!on) { if (bar) bar.remove(); return; }
+  const proj = PROJECTS[activeKey];
+  const g = galleryOf(proj), gal = isGalleryBoard(proj);
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'board-layout-bar';
+    bar.addEventListener('pointerdown', e => e.stopPropagation());
+    bar.addEventListener('click', e => {
+      const b = e.target.closest('[data-k]');
+      if (!b) return;
+      e.stopPropagation();
+      const P = PROJECTS[activeKey];
+      if (!P) return;
+      const k = b.dataset.k, v = b.dataset.v;
+      if (k === 'layout') { if (v === 'gallery') P.layout = 'gallery'; else delete P.layout; }
+      else { P.gallery = Object.assign({}, GALLERY_DEFAULT, P.gallery, { [k]: /^\d+$/.test(v) ? +v : v }); }
+      saveProject(activeKey);
+      renderBlocks();
+    });
+  }
+  if (bar.nextElementSibling !== list) list.parentElement.insertBefore(bar, list);
+  const seg = (k, opts, cur) => '<span class="blb-seg">' + opts.map(([v, l]) =>
+    `<button type="button" data-k="${k}" data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}">${l}</button>`).join('') + '</span>';
+  const nums = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => [a + i, a + i]);
+  bar.innerHTML =
+    '<div class="blb-row"><span class="blb-lbl">Layout</span>' + seg('layout', [['free', 'Free'], ['gallery', 'Gallery']], gal ? 'gallery' : 'free') + '</div>' +
+    (gal ?
+      '<div class="blb-row"><span class="blb-lbl">Desktop</span>' + seg('d', nums(2, 6), g.d) +
+      '<span class="blb-lbl">Tablet</span>' + seg('t', nums(1, Math.min(4, g.d)), g.t) +
+      '<span class="blb-lbl">Phone</span>' + seg('m', nums(1, Math.min(3, g.t)), g.m) + '</div>' +
+      '<div class="blb-row"><span class="blb-lbl">Gap</span>' + seg('gap', [['s', 'S'], ['m', 'M'], ['l', 'L']], g.gap) +
+      '<span class="blb-lbl">Shape</span>' + seg('ratio', Object.entries(GALLERY_RATIOS), g.ratio) + '</div>' +
+      '<div class="blb-hint">Columns and gaps follow the screen: phone under 720px, tablet to 1024px, desktop beyond. Drag a block to change its place.</div>'
+      : '');
+}
+
+/* Gallery block size: how many columns a block covers (b._gSpan). Left
+   unset, a media tile covers one and anything else the whole row. A screen
+   with fewer columns caps it at what it has, so a 3-wide block on a
+   2-column phone is simply full width there. */
+function galleryApplySpan(el, b, proj) {
+  const g = galleryOf(proj);
+  const full = !el.classList.contains('g-tile');
+  const n = b._gSpan || (full ? 99 : 1);
+  el.style.setProperty('--gs-d', Math.min(n, g.d));
+  el.style.setProperty('--gs-t', Math.min(n, g.t));
+  el.style.setProperty('--gs-m', Math.min(n, g.m));
+  el.classList.add('g-sized');
+  // Its shape, for the tall-picture cap. Read once the media has laid out.
+  if (el.classList.contains('g-tile')) requestAnimationFrame(() => {
+    const inner = el.querySelector('.media-inner');
+    if (!inner) return;
+    const setA = () => {
+      const r = inner.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const a = r.width / r.height;
+      el.style.setProperty('--g-a', a.toFixed(4));
+      if (el.parentElement) galleryFitSoon(el.parentElement);
+    };
+    setA();
+    const m = inner.querySelector('video, img');
+    if (m) m.addEventListener(m.tagName === 'VIDEO' ? 'loadedmetadata' : 'load', () => requestAnimationFrame(setA), { once: true });
+  });
+  if (typeof editMode === 'undefined' || !editMode) return;
+  const cur = Math.min(n, g.d);
+  const box = document.createElement('div');
+  box.className = 'g-size';
+  box.innerHTML = '<button type="button" data-d="-1" aria-label="Smaller">−</button><span>' + cur + '/' + g.d + '</span><button type="button" data-d="1" aria-label="Larger">+</button>';
+  box.addEventListener('pointerdown', e => e.stopPropagation());
+  box.addEventListener('click', e => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    e.stopPropagation();
+    const next = Math.max(1, Math.min(g.d, cur + +btn.dataset.d));
+    if (next === cur) return;
+    b._gSpan = next;
+    saveProject(activeKey);
+    renderBlocks();
+  });
+  el.appendChild(box);
+}
+
+/* Same column width makes a square loom and a banner shrink, so a tile's
+   width follows its shape instead: every tile gets the area a landscape
+   one has in its column. A banner outgrows its column and takes a row of
+   its own. No tile goes under 150px (or its column, when that is
+   narrower), so small columns and phones stay readable; in a phone's
+   single column the measure is a square, so only tall pictures narrow. A
+   board of one shape has nothing to even out and fills its columns. */
+const GALLERY_BANNER = 2.2;
+let _galleryFitRaf = 0;
+function galleryFitSoon(list) {
+  if (_galleryFitRaf) return;
+  _galleryFitRaf = requestAnimationFrame(() => { _galleryFitRaf = 0; if (list.isConnected && list.classList.contains('gallery')) galleryBreaks(list); });
+}
+function galleryFit(list, n) {
+  const tiles = [...list.children].filter(el => el.classList.contains('g-tile'));
+  const shape = el => parseFloat(el.style.getPropertyValue('--g-a')) || 16 / 9;
+  const plain = tiles.map(shape).filter(a => a <= GALLERY_BANNER);
+  const widest = plain.length ? Math.max(...plain) : 16 / 9;
+  // One shape, give or take: a logo on a board of tall videos doesn't count.
+  const mid = [...plain].sort((x, y) => x - y)[plain.length >> 1];
+  const uniform = plain.length > 0 && plain.filter(a => a > mid / 1.3 && a < mid * 1.3).length >= plain.length * .8;
+  const ref = n === 1 ? 1 : Math.min(widest, 16 / 9);
+  const gap = parseFloat(getComputedStyle(list).columnGap) || 0;
+  const col = (list.clientWidth - (n - 1) * gap) / n;
+  tiles.forEach(el => {
+    const a = shape(el), banner = a > GALLERY_BANNER;
+    let f = Math.sqrt(a / ref);
+    if (banner && list.clientWidth < 600) f = Math.max(f, n * 1.2);   // edge to edge on a phone
+    if (!banner) f = uniform && n > 1 ? 1 : Math.min(1, Math.max(f, 150 / col));
+    el.style.setProperty('--g-f', f.toFixed(4));
+    el.classList.toggle('g-banner', banner);
+  });
+}
+
+/* Narrowed portraits would let extra pictures slip into a row, so each row
+   is closed by hand once its columns are used up. */
+function galleryBreaks(list) {
+  list.querySelectorAll(':scope > .g-break').forEach(x => x.remove());
+  const css = getComputedStyle(list);
+  const n = +css.getPropertyValue('--g-n') || 1;
+  const fixed = list.classList.contains('g-fixed');
+  if (!fixed) galleryFit(list, n);
+  const els = [...list.children].filter(el => el.classList.contains('block'));
+  const kind = el => el.classList.contains('g-tile') ? 'tile' : el.querySelector('[class*="block-divider"]') ? 'divider' : 'note';
+  const banner = el => !fixed && el.classList.contains('g-banner');
+  const span = el => +getComputedStyle(el).getPropertyValue('--gs') || 1;
+  const shape = el => parseFloat(el.style.getPropertyValue('--g-a')) || 16 / 9;
+  const plain = el => kind(el) === 'tile' && !banner(el);
+
+  // One square or tall picture too many for the columns joins the row
+  // rather than sitting alone under it.
+  const squeezed = new Set();
+  if (!fixed && n > 1 && list.clientWidth >= 600) {
+    for (let i = 0; i < els.length; i++) {
+      let j = i;
+      while (j < els.length && plain(els[j])) j++;
+      const run = els.slice(i, j);
+      if (run.length === n + 1 && run.every(el => span(el) === 1 && shape(el) <= 1.2)) run.forEach(el => squeezed.add(el));
+      if (j > i) i = j;
+    }
+  }
+
+  // A phone's single column still seats tall pictures two to a row. One
+  // left over keeps the pair's size; one on its own stays large.
+  const paired = new Set();
+  if (!fixed && n === 1) {
+    const tall = el => plain(el) && shape(el) < .85 && !(el.style.getPropertyValue('--gs-d') > 1);
+    const half = (1 - (parseFloat(css.columnGap) || 0) / list.clientWidth) / 2;
+    for (let i = 0; i < els.length; i++) {
+      let j = i;
+      while (j < els.length && tall(els[j])) j++;
+      if (j - i > 1) els.slice(i, j).forEach(el => { paired.add(el); el.style.setProperty('--g-f', half.toFixed(5)); });
+      if (j > i) i = j;
+    }
+    // A square stands as tall as those pairs: the pair it sits against, or
+    // a pair of 9:16 videos when it has none beside it.
+    const pairW = list.clientWidth * half * 2;
+    els.forEach((el, i) => {
+      const a = shape(el);
+      if (!plain(el) || a < .85 || a > 1.3 || el.style.getPropertyValue('--gs-d') > 1) return;
+      const two = [[i - 2, i - 1], [i + 1, i + 2]].map(k => k.map(x => els[x])).find(k => k.every(x => x && paired.has(x)));
+      const h = pairW / (two ? shape(two[0]) + shape(two[1]) : 9 / 8);
+      el.style.setProperty('--g-f', Math.min(1, h * a / list.clientWidth).toFixed(5));
+    });
+  }
+
+  const rows = [];
+  let used = 0;
+  els.forEach(el => {
+    const gs = paired.has(el) ? .5 : banner(el) ? n : squeezed.has(el) ? n / (n + 1) : span(el);
+    if (!rows.length || used + gs > n + .001) { rows.push([]); used = 0; }
+    rows[rows.length - 1].push(el);
+    used += gs;
+  });
+
+  if (!fixed) {
+    const gap = parseFloat(css.columnGap) || 0;
+    const col = (list.clientWidth - (n - 1) * gap) / n;
+    const unit = el => col * span(el) + (span(el) - 1) * gap;
+    const f = el => parseFloat(el.style.getPropertyValue('--g-f')) || 1;
+    const setW = (el, w) => el.style.setProperty('--g-f', (w / unit(el)).toFixed(5));
+    // Pictures side by side share one height.
+    const widths = rows.map(row => {
+      if (!row.every(plain)) return 0;
+      const gaps = (row.length - 1) * gap;
+      const total = Math.min(row.reduce((w, el) => w + unit(el) * f(el), 0), list.clientWidth - gaps - .5);
+      if (row.length > 1 && row.every(el => span(el) === span(row[0]))) {
+        const h = total / row.reduce((a, el) => a + shape(el), 0);
+        row.forEach(el => setW(el, h * shape(el)));
+      }
+      return total + gaps;
+    });
+    // A banner lines up with the row of pictures it sits against.
+    rows.forEach((row, i) => {
+      if (!banner(row[0]) || row[0].style.getPropertyValue('--gs-d') > 1) return;
+      const own = unit(row[0]) * f(row[0]);
+      const near = [i + 1, i - 1].find(k => rows[k] && rows[k].length > 1 && widths[k] >= own * .8);
+      if (near !== undefined) setW(row[0], widths[near]);
+    });
+  }
+
+  rows.forEach((row, i) => {
+    if (!i) return;
+    const a = kind(rows[i - 1][rows[i - 1].length - 1]), b = kind(row[0]);
+    const br = document.createElement('div');
+    br.className = 'g-break' + (a === 'divider' || b === 'divider' ? ' g-far' : b === 'note' ? ' g-near' : a === 'note' ? ' g-far' : '');
+    list.insertBefore(br, row[0]);
+  });
+}
+
+/* Gallery: drag a block onto another to put it there. */
+function startGalleryDrag(e, wrap) {
+  const list = wrap.parentElement, proj = PROJECTS[activeKey];
+  if (!list || !proj) return;
+  const sx = e.clientX, sy = e.clientY;
+  let moved = false, target = null, after = false;
+  const clear = () => list.querySelectorAll('.g-drop-before, .g-drop-after').forEach(x => x.classList.remove('g-drop-before', 'g-drop-after'));
+  const move = ev => {
+    if (!moved) { if (Math.abs(ev.clientX - sx) < 5 && Math.abs(ev.clientY - sy) < 5) return; moved = true; wrap.classList.add('g-dragging'); }
+    wrap.style.transform = `translate(${ev.clientX - sx}px, ${ev.clientY - sy}px)`;
+    wrap.style.pointerEvents = 'none';
+    const under = document.elementFromPoint(ev.clientX, ev.clientY);
+    const over = under && under.closest('#block-list > .block');
+    clear(); target = null;
+    if (over && over !== wrap) {
+      const r = over.getBoundingClientRect();
+      const wide = !over.classList.contains('g-tile');
+      after = wide ? ev.clientY > r.top + r.height / 2 : ev.clientX > r.left + r.width / 2;
+      over.classList.add(after ? 'g-drop-after' : 'g-drop-before');
+      target = over;
+    }
+  };
+  const up = () => {
+    document.removeEventListener('pointermove', move);
+    document.removeEventListener('pointerup', up);
+    wrap.classList.remove('g-dragging');
+    wrap.style.transform = ''; wrap.style.pointerEvents = '';
+    clear();
+    if (!moved || !target) return;
+    const from = proj.blocks.findIndex(b => b.id === wrap.dataset.id);
+    if (from < 0) return;
+    const [blk] = proj.blocks.splice(from, 1);
+    let to = proj.blocks.findIndex(b => b.id === target.dataset.id);
+    if (to < 0) { proj.blocks.splice(from, 0, blk); return; }
+    if (after) to++;
+    proj.blocks.splice(to, 0, blk);
+    saveProject(activeKey);
+    renderBlocks();
+  };
+  document.addEventListener('pointermove', move);
+  document.addEventListener('pointerup', up);
+}
+
 function bentoMetrics(list) {
   const W = (list && list.clientWidth) || 496;
   // W = cols*cell + (cols-1)*gapX, with gapX = cell*ratio
@@ -16358,7 +16752,7 @@ let _rowSyncRaf = 0;
 function setBlockRowSpan(el) {
   // Bento boards position their blocks outright; a masonry row span would
   // fight that (and the list is not a grid there at all).
-  if (isBentoBoard(PROJECTS[activeKey])) return;
+  if (isBentoBoard(PROJECTS[activeKey]) || isGalleryBoard(PROJECTS[activeKey])) return;
   const list = el && el.parentElement;
   if (!list || _rowSyncRaf) return;
   _rowSyncRaf = requestAnimationFrame(() => { _rowSyncRaf = 0; syncBlockRows(list); });
@@ -16367,7 +16761,7 @@ function setBlockRowSpan(el) {
 const ROW_TOP_TOLERANCE = 6;   // px — a zig-zag pair sits a line apart
 
 function syncBlockRows(list) {
-  if (!list || isBentoBoard(PROJECTS[activeKey])) return;
+  if (!list || isBentoBoard(PROJECTS[activeKey]) || isGalleryBoard(PROJECTS[activeKey])) return;
   const els = [...list.children].filter(e => e.classList.contains('block'));
   if (!els.length) return;
   // Natural spans first, so the tops below are where each block would be
@@ -16560,8 +16954,14 @@ function renderBlocks(animate) {
   delete list.dataset.scrollCentred;
   const proj = PROJECTS[activeKey];
   const bento = isBentoBoard(proj);
+  const gallery = !bento && isGalleryBoard(proj);
   list.classList.toggle('bento', bento);
-  if (bento) {
+  list.classList.toggle('gallery', gallery);
+  if (gallery) {
+    list.style.height = ''; list.style.width = ''; list.style.marginLeft = ''; list.style.marginRight = '';
+    list.style.gridTemplateColumns = ''; list.style.overflowX = '';
+    applyGalleryVars(list, proj);
+  } else if (bento) {
     // Give any block that has never been placed a slot before anything is
     // measured, so the first paint is already the real arrangement.
     bentoAutoPlace(proj.blocks);
@@ -16577,9 +16977,18 @@ function renderBlocks(animate) {
     // their own content, so there is no size left for a grip to set — one on
     // them would just be a control that does nothing.
     if (bento && b.type !== 'text' && b.type !== 'divider') addBentoResizeHandle(el);
+    if (gallery && GALLERY_TILE_TYPES.has(b.type)) {
+      // A media block can take the whole row (a hero). The first block does
+      // by default when it was a full-width block in the free layout.
+      const wide = false;   // every media block starts at one column; its size control widens it
+      el.classList.toggle('g-tile', !wide);
+      el.classList.toggle('g-wide', wide);
+    }
+    if (gallery) galleryApplySpan(el, b, proj);
     list.appendChild(el);
   });
   if (bento) { layoutBento(list, proj); wireBentoDrag(list); }
+  if (gallery) galleryBreaks(list);
   observeBlockGridWidth(list);
 
   requestAnimationFrame(() => {
@@ -16615,6 +17024,7 @@ function renderBlocks(animate) {
     });
   });
   if (typeof blkSelSync === 'function') blkSelSync();
+  boardLayoutBarSync();
 }
 
 /* ─── Divider block — Osmo's "Draw Random Underline" squiggle ──
@@ -17319,6 +17729,7 @@ function makeBlockEl(block, proj) {
 function startFreeDrag(e, wrap) {
   const proj = PROJECTS[activeKey];
   if (!proj) return;
+  if (isGalleryBoard(proj)) return startGalleryDrag(e, wrap);
   const block = proj.blocks.find(b => b.id === wrap.dataset.id);
   if (!block) return;
   const list = wrap.parentElement;
@@ -18489,7 +18900,7 @@ function renderAvatarsBlock(block, mount) {
       });
     };
     mount.appendChild(prompt);
-    if (migrated && activeKey) avgSave(block);
+    if (migrated && activeKey && typeof editMode !== 'undefined' && editMode) avgSave(block);
     return;
   }
 
@@ -18552,7 +18963,7 @@ function renderAvatarsBlock(block, mount) {
   });
   mount.appendChild(row);
 
-  if (migrated && activeKey) avgSave(block);
+  if (migrated && activeKey && typeof editMode !== 'undefined' && editMode) avgSave(block);
   // As in renderToolStackBlock. Brand rows mount this outside any block,
   // so there it finds nothing and does nothing.
   const hostBlock = mount.closest('.block');
@@ -19314,6 +19725,7 @@ function blkSelBar() {
 }
 
 function blkSelSync() {
+  boardLayoutBarSync();
   const proj = PROJECTS[activeKey];
   const live = new Set((proj?.blocks || []).map(b => b.id));
   const on = typeof editMode !== 'undefined' && editMode && current === 'view-project';
