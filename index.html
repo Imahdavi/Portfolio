@@ -16157,24 +16157,33 @@ const BENTO_MIN_PX = 44;
 
 function isBentoBoard(proj) { return !!(proj && proj.layout === 'bento'); }
 
-/* Gallery layout (proj.layout === 'gallery'): the board's media in even
+/* Gallery layout (the default): the board's media in even
    columns, after hdshy.com/portfolio. How many columns on a desktop
    (1024px+), a tablet (720px+) and a phone, the gap and the shape of every
    tile are the board's own, set from the Layout bar in edit mode
    (proj.gallery). Text, dividers and the other wide blocks take a whole
    row; the order is the blocks' order, and dragging a block reorders. */
-const GALLERY_DEFAULT = { d: 4, t: 3, m: 2, gap: 'm', ratio: 'auto' };
+// What a board gets until it is set by hand: tall videos fit three or four
+// across, anything else reads best at two. A phone is one column, where tall
+// ones still pair up (see galleryBreaks).
+function galleryAuto(proj) {
+  const shapes = ((proj && proj.blocks) || []).filter(b => GALLERY_TILE_TYPES.has(b.type)).map(b => +b._freeAspect || 16 / 9);
+  const tall = shapes.filter(a => a < .85).length;
+  const d = tall >= shapes.length * .6 && tall >= 5 ? (tall >= 8 ? 4 : 3) : 2;
+  return { d, t: 3, m: 1, gap: 's', ratio: 'auto' };
+}
 const GALLERY_GAPS = {
   s: ['clamp(12px, 1.8vw, 22px)', 'clamp(8px, 1vw, 12px)'],
   m: ['clamp(20px, 3vw, 44px)', 'clamp(12px, 1.6vw, 24px)'],
   l: ['clamp(28px, 4.4vw, 60px)', 'clamp(16px, 2.2vw, 32px)'],
 };
 const GALLERY_RATIOS = { auto: 'Original', '4/5': '4 : 5', '1/1': '1 : 1', '3/4': '3 : 4', '16/9': '16 : 9', '9/16': '9 : 16' };
-function isGalleryBoard(proj) { return !!(proj && proj.layout === 'gallery'); }
+// The layout every board has unless it was set to Free ('free').
+function isGalleryBoard(proj) { return !!proj && (!proj.layout || proj.layout === 'gallery'); }
 // A smaller screen never gets more columns than a larger one: with two on a
 // desktop, the default three on a tablet left its pictures tiny.
 function galleryOf(proj) {
-  const g = Object.assign({}, GALLERY_DEFAULT, (proj && proj.gallery) || {});
+  const g = Object.assign(galleryAuto(proj), (proj && proj.gallery) || {});
   g.t = Math.min(g.t, g.d);
   g.m = Math.min(g.m, g.t);
   return g;
@@ -16212,8 +16221,8 @@ function boardLayoutBarSync() {
       const P = PROJECTS[activeKey];
       if (!P) return;
       const k = b.dataset.k, v = b.dataset.v;
-      if (k === 'layout') { if (v === 'gallery') P.layout = 'gallery'; else delete P.layout; }
-      else { P.gallery = Object.assign({}, GALLERY_DEFAULT, P.gallery, { [k]: /^\d+$/.test(v) ? +v : v }); }
+      if (k === 'layout') { P.layout = v; }
+      else { P.gallery = Object.assign(galleryAuto(P), P.gallery, { [k]: /^\d+$/.test(v) ? +v : v }); }
       saveProject(activeKey);
       renderBlocks();
     });
@@ -16303,12 +16312,20 @@ function galleryFit(list, n) {
   const ref = n === 1 ? 1 : Math.min(widest, 16 / 9);
   const gap = parseFloat(getComputedStyle(list).columnGap) || 0;
   const col = (list.clientWidth - (n - 1) * gap) / n;
+  // On a board of mostly tall videos the odd landscape or square one gets a
+  // row to itself, at the size it would have on a two-column board.
+  const tallBoard = n > 1 && plain.filter(a => a < .85).length >= plain.length * .6;
+  const half = (list.clientWidth - gap) / 2;
   tiles.forEach(el => {
     const a = shape(el), banner = a > GALLERY_BANNER;
     let f = Math.sqrt(a / ref);
     if (banner && list.clientWidth < 600) f = Math.max(f, n * 1.2);   // edge to edge on a phone
     if (!banner) f = uniform && n > 1 ? 1 : Math.min(1, Math.max(f, 150 / col));
+    const solo = tallBoard && !banner && a >= .85 && !(el.style.getPropertyValue('--gs-d') > 1);
+    if (solo) f = half * Math.min(1, Math.sqrt(a / (16 / 9))) / col;
+    else if (tallBoard && !banner && n > 2) f = 1;
     el.style.setProperty('--g-f', f.toFixed(4));
+    el.classList.toggle('g-solo', solo);
     el.classList.toggle('g-banner', banner);
   });
 }
@@ -16326,6 +16343,7 @@ function galleryBreaks(list) {
   const banner = el => !fixed && el.classList.contains('g-banner');
   const span = el => +getComputedStyle(el).getPropertyValue('--gs') || 1;
   const shape = el => parseFloat(el.style.getPropertyValue('--g-a')) || 16 / 9;
+  const solo = el => !fixed && el.classList.contains('g-solo');
   const plain = el => kind(el) === 'tile' && !banner(el);
 
   // One square or tall picture too many for the columns joins the row
@@ -16334,7 +16352,7 @@ function galleryBreaks(list) {
   if (!fixed && n > 1 && list.clientWidth >= 600) {
     for (let i = 0; i < els.length; i++) {
       let j = i;
-      while (j < els.length && plain(els[j])) j++;
+      while (j < els.length && plain(els[j]) && !solo(els[j])) j++;
       const run = els.slice(i, j);
       if (run.length === n + 1 && run.every(el => span(el) === 1 && shape(el) <= 1.2)) run.forEach(el => squeezed.add(el));
       if (j > i) i = j;
@@ -16368,7 +16386,7 @@ function galleryBreaks(list) {
   const rows = [];
   let used = 0;
   els.forEach(el => {
-    const gs = paired.has(el) ? .5 : banner(el) ? n : squeezed.has(el) ? n / (n + 1) : span(el);
+    const gs = paired.has(el) ? .5 : banner(el) || solo(el) ? n : squeezed.has(el) ? n / (n + 1) : span(el);
     if (!rows.length || used + gs > n + .001) { rows.push([]); used = 0; }
     rows[rows.length - 1].push(el);
     used += gs;
