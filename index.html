@@ -16157,7 +16157,7 @@ const BENTO_MIN_PX = 44;
 
 function isBentoBoard(proj) { return !!(proj && proj.layout === 'bento'); }
 
-/* Gallery layout (the default): the board's media in even
+/* Gallery layout (proj.layout === 'grid', opt-in): the board's media in even
    columns, after hdshy.com/portfolio. How many columns on a desktop
    (1024px+), a tablet (720px+) and a phone, the gap and the shape of every
    tile are the board's own, set from the Layout bar in edit mode
@@ -16178,8 +16178,9 @@ const GALLERY_GAPS = {
   l: ['clamp(28px, 4.4vw, 60px)', 'clamp(16px, 2.2vw, 32px)'],
 };
 const GALLERY_RATIOS = { auto: 'Original', '4/5': '4 : 5', '1/1': '1 : 1', '3/4': '3 : 4', '16/9': '16 : 9', '9/16': '9 : 16' };
-// The layout every board has unless it was set to Free ('free').
-function isGalleryBoard(proj) { return !!proj && (!proj.layout || proj.layout === 'gallery'); }
+// Boards are Free unless switched to Gallery, which saves 'grid'. An older
+// saved 'gallery' counts as Free: every board went back to it at once.
+function isGalleryBoard(proj) { return !!(proj && proj.layout === 'grid'); }
 // A smaller screen never gets more columns than a larger one: with two on a
 // desktop, the default three on a tablet left its pictures tiny.
 function galleryOf(proj) {
@@ -16221,7 +16222,7 @@ function boardLayoutBarSync() {
       const P = PROJECTS[activeKey];
       if (!P) return;
       const k = b.dataset.k, v = b.dataset.v;
-      if (k === 'layout') { P.layout = v; }
+      if (k === 'layout') { if (v === 'gallery') P.layout = 'grid'; else delete P.layout; }
       else { P.gallery = Object.assign(galleryAuto(P), P.gallery, { [k]: /^\d+$/.test(v) ? +v : v }); }
       saveProject(activeKey);
       renderBlocks();
@@ -16294,7 +16295,7 @@ function galleryApplySpan(el, b, proj) {
    its own. No tile goes under 150px (or its column, when that is
    narrower), so small columns and phones stay readable; in a phone's
    single column the measure is a square, so only tall pictures narrow. A
-   board of one shape has nothing to even out and fills its columns. */
+   board of one shape at three columns or more fills them. */
 const GALLERY_BANNER = 2.2;
 let _galleryFitRaf = 0;
 function galleryFitSoon(list) {
@@ -16305,11 +16306,12 @@ function galleryFit(list, n) {
   const tiles = [...list.children].filter(el => el.classList.contains('g-tile'));
   const shape = el => parseFloat(el.style.getPropertyValue('--g-a')) || 16 / 9;
   const plain = tiles.map(shape).filter(a => a <= GALLERY_BANNER);
-  const widest = plain.length ? Math.max(...plain) : 16 / 9;
   // One shape, give or take: a logo on a board of tall videos doesn't count.
   const mid = [...plain].sort((x, y) => x - y)[plain.length >> 1];
   const uniform = plain.length > 0 && plain.filter(a => a > mid / 1.3 && a < mid * 1.3).length >= plain.length * .8;
-  const ref = n === 1 ? 1 : Math.min(widest, 16 / 9);
+  // The same yardstick on every board, so a square is one size whether or
+  // not the board also has a landscape video.
+  const ref = n === 1 ? 1 : 16 / 9;
   const gap = parseFloat(getComputedStyle(list).columnGap) || 0;
   const col = (list.clientWidth - (n - 1) * gap) / n;
   // On a board of mostly tall videos the odd landscape or square one gets a
@@ -16320,7 +16322,7 @@ function galleryFit(list, n) {
     const a = shape(el), banner = a > GALLERY_BANNER;
     let f = Math.sqrt(a / ref);
     if (banner && list.clientWidth < 600) f = Math.max(f, n * 1.2);   // edge to edge on a phone
-    if (!banner) f = uniform && n > 1 ? 1 : Math.min(1, Math.max(f, 150 / col));
+    if (!banner) f = uniform && n > 2 ? 1 : Math.min(1, Math.max(f, 150 / col));
     const solo = tallBoard && !banner && a >= .85 && !(el.style.getPropertyValue('--gs-d') > 1);
     if (solo) f = half * Math.min(1, Math.sqrt(a / (16 / 9))) / col;
     else if (tallBoard && !banner && n > 2) f = 1;
@@ -16402,9 +16404,13 @@ function galleryBreaks(list) {
     const widths = rows.map(row => {
       if (!row.every(plain)) return 0;
       const gaps = (row.length - 1) * gap;
-      const total = Math.min(row.reduce((w, el) => w + unit(el) * f(el), 0), list.clientWidth - gaps - .5);
+      let total = Math.min(row.reduce((w, el) => w + unit(el) * f(el), 0), list.clientWidth - gaps - .5);
       if (row.length > 1 && row.every(el => span(el) === span(row[0]))) {
-        const h = total / row.reduce((a, el) => a + shape(el), 0);
+        const sum = row.reduce((a, el) => a + shape(el), 0);
+        // Tall neighbours don't stretch a square past its usual size; the
+        // row comes down to the square's height instead.
+        const h = Math.min(total / sum, ...row.filter(el => shape(el) >= .85 && shape(el) <= 1.3).map(el => unit(el) * f(el) / shape(el)));
+        total = h * sum;
         row.forEach(el => setW(el, h * shape(el)));
       }
       return total + gaps;
