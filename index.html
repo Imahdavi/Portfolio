@@ -245,6 +245,28 @@
       justify-content: center;
     }
 
+    /* ── Film grain over the whole site ── A fine noise tile laid on top
+       of everything, too faint to read as texture up close but enough to
+       take the flat digital edge off the white. It flickers in steps like
+       film; still for anyone who asks for less motion. Clicks pass through. */
+    body::after {
+      content:''; position:fixed; inset:-50%; z-index:2147483000; pointer-events:none;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='2.4' intercept='-.7'/%3E%3CfeFuncG type='linear' slope='2.4' intercept='-.7'/%3E%3CfeFuncB type='linear' slope='2.4' intercept='-.7'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+      background-size:220px 220px;
+      opacity:.11; mix-blend-mode:multiply;
+      animation:siteGrain 1s steps(6) infinite;
+    }
+    body.dark::after { opacity:.08; mix-blend-mode:screen; }
+    @keyframes siteGrain {
+      0%   { transform:translate(0,0); }
+      20%  { transform:translate(-4%,3%); }
+      40%  { transform:translate(3%,-5%); }
+      60%  { transform:translate(-2%,-3%); }
+      80%  { transform:translate(5%,2%); }
+      100% { transform:translate(0,0); }
+    }
+    @media (prefers-reduced-motion:reduce) { body::after { animation:none; } }
+
     /* ── Scrollbar — completely hidden ── */
     ::-webkit-scrollbar { display: none; width: 0 !important; }
     * { scrollbar-width: none; -ms-overflow-style: none; }
@@ -700,11 +722,22 @@
       margin-bottom:40px;
       padding:6px 4px;
     }
+    /* Four cards a row when there is room for four at full size (168px),
+       otherwise always three, which shrink to fit. Never two. The row is
+       centred, and the section title moves with the row's left edge, so
+       title and first card always line up. --gw is the row's width;
+       measured against #home-sections itself (a size container). */
+    #home-sections { container-type:inline-size; --gw:min(100cqw, 536px); }
+    @container (min-width:720px) { #home-sections > * { --gw:720px; } }
     @media (min-width:521px) {
-      .card-grid { gap:24px 16px; }
+      .card-grid { gap:24px 16px; width:calc(var(--gw) + 8px); margin-inline:calc((100cqw - var(--gw)) / 2 - 4px); }
+      #home-sections:has(> .card-grid) > .sec-label { margin-left:calc((100cqw - var(--gw)) / 2); }
+    }
+    @container (min-width:720px) {
+      .card-grid { grid-template-columns:repeat(4, 168px); }
     }
     @media (min-width:1024px) {
-      .card-grid { grid-template-columns:repeat(4, minmax(0, 1fr)); gap:clamp(28px, 3vw, 44px) clamp(14px, 1.6vw, 24px); }
+      .card-grid { row-gap:clamp(28px, 3vw, 44px); }
     }
 
     /* ── Home view toggle — switches Works/Projects between the plain
@@ -753,49 +786,6 @@
       --vsw-on:#ededed;
     }
     .vsw-opt { display:flex; flex:1 1 auto; height:100%; }
-    .vsw-opt.vsw-admin { display:none; }
-    body.is-admin .vsw-opt.vsw-admin { display:flex; }
-    /* Tabs trial (see _renderHomeTabs): a timeline of boards. */
-    .htab-rail { position:relative; margin:4px -4px 22px; }
-    .htab-bar { display:flex; gap:4px; overflow-x:auto; scrollbar-width:none; padding:4px 4px 14px; scroll-snap-type:x proximity; position:relative; }
-    .htab-bar::-webkit-scrollbar { display:none; }
-    /* The timeline's line, under the tabs. */
-    .htab::before { content:''; position:absolute; left:-2px; right:-2px; bottom:-9px; height:1px; background:rgba(0,0,0,.1); }
-    .htab:first-child::before { left:50%; }
-    .htab:last-child::before { right:50%; }
-    .htab { position:relative; flex:0 0 auto; display:flex; flex-direction:column; align-items:center; gap:6px; width:76px; padding:6px 4px 10px;
-      border:0; background:none; cursor:pointer; color:#8a8178; font:500 11.5px/1.2 var(--font-body); scroll-snap-align:center; }
-    .htab::after { content:''; position:absolute; bottom:-12px; left:50%; width:7px; height:7px; margin-left:-3.5px; border-radius:50%;
-      background:#d9d3cc; transition:transform .3s cubic-bezier(.34,1.56,.64,1), background .2s; }
-    .htab-th { width:52px; height:52px; border-radius:14px; overflow:hidden; display:flex; align-items:center; justify-content:center;
-      background:rgba(0,0,0,.04); box-shadow:inset 0 0 0 1px rgba(0,0,0,.07); transition:transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .2s;
-      font:600 18px var(--font-title); color:#8a8178; }
-    .htab-th img { width:100%; height:100%; object-fit:cover; display:block; }
-    .htab-th svg { width:22px; height:22px; }
-    .htab-name { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .htab:hover .htab-th { transform:translateY(-2px); }
-    .htab.on { color:#1a1714; }
-    .htab.on .htab-th { box-shadow:0 0 0 2px #1a1714; transform:translateY(-2px); }
-    .htab.on::after { background:#1a1714; transform:scale(1.35); }
-    body.dark .htab::before { background:var(--d-line-2); }
-    body.dark .htab { color:var(--d-text-3); }
-    body.dark .htab-th { background:var(--d-surface); box-shadow:inset 0 0 0 1px var(--d-line-2); color:var(--d-text-3); }
-    body.dark .htab.on { color:var(--d-text); }
-    body.dark .htab.on .htab-th { box-shadow:0 0 0 2px var(--d-text); }
-    body.dark .htab::after { background:var(--d-line-2); }
-    body.dark .htab.on::after { background:var(--d-text); }
-    .htab-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:14px; animation:fadeUp .35s ease both; }
-    .htab-title { font:600 19px/1.25 var(--font-title); }
-    .htab-sub { font:400 12.5px/1.4 var(--font-body); color:#a89e91; margin-top:4px; }
-    .htab-open { flex:none; font:500 12.5px/1 var(--font-body); padding:8px 13px; border-radius:99px; cursor:pointer;
-      border:1px solid rgba(0,0,0,.12); background:transparent; color:inherit; }
-    .htab-open:hover { background:rgba(0,0,0,.05); }
-    body.dark .htab-open { border-color:var(--d-line-2); }
-    .htab-wall { columns:3 160px; column-gap:10px; }
-    .htab-tile { break-inside:avoid; margin-bottom:10px; border-radius:12px; overflow:hidden; cursor:pointer; background:rgba(0,0,0,.04);
-      animation:fadeUp .5s cubic-bezier(.22,1,.36,1) both; animation-delay:calc(var(--i) * 45ms); }
-    .htab-tile img, .htab-tile video { width:100%; height:100%; display:block; object-fit:cover; }
-    .htab-empty { font:400 13px var(--font-body); color:#a89e91; padding:24px 0; }
     /* The source hides the radio outright and lets the label carry the
        click. Kept, with the outline moved onto the chip so the control
        is still keyboard-navigable — display:none would drop it out of
@@ -1924,6 +1914,10 @@
       transform:translate(-50%, -50%); border-radius:12px; background:#ececec; opacity:var(--wall-o, 0); pointer-events:none; }
     body.dark .brand-grid::before { background:rgba(255,255,255,.05); }
     .brand-cell { transition:background .5s ease, border-color .5s ease; }
+    /* Floating (test) layout: a field the width of the column, no drag. */
+    .brand-grid-wrap.bg-float .brand-grid { width:100%; max-width:none; cursor:default; }
+    .brand-grid-wrap.bg-float .brand-grid-hint { opacity:0; }
+    .brand-grid-wrap.bg-float .brand-cell:hover { z-index:5 !important; }
     .brand-lever { display:none; position:relative; width:64px; height:44px; margin:18px auto -4px; scale:.76; padding:0; border:0; background:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
     .brand-grid-wrap.bg-lever .brand-lever { display:block; }
     .brand-lever:focus-visible { outline:2px solid rgba(0,0,0,.35); outline-offset:4px; border-radius:10px; }
@@ -4975,6 +4969,25 @@
     .hw-note { max-width:560px; margin:0 auto; text-align:left; text-wrap:pretty;
       font-family:'Caveat', cursive; font-weight:500; font-size:1.45rem; line-height:1.28; color:#0a0a0a; }
     .hw-note p { margin:0; }
+    /* Rows style (see renderRows). */
+    .hwr { font-family:var(--font-body); color:#1a1714; }
+    .hwr-intro { font-size:17px; line-height:1.6; font-weight:400; margin:0 0 30px !important; }
+    .hwr-row { display:grid; grid-template-columns:120px minmax(0, 1fr); gap:18px; padding:26px 0; border-top:1px solid rgba(0,0,0,.07); margin:0 !important; }
+    .hwr-label { font-size:17px; font-weight:500; line-height:1.4; color:#1a1714; }
+    body.dark .hwr-label { color:var(--d-text); }
+    .hwr-text { font-size:13.5px; line-height:1.75; color:#6f6a64; margin:0 !important; }
+    .hwr > * { animation:hwr-in .7s cubic-bezier(.22,1,.36,1) calc(var(--k) * .12s) both; }
+    .hw-note:not(.go) .hwr > * { animation-play-state:paused; }
+    @keyframes hwr-in { from { opacity:0; transform:translateY(12px); } }
+    @media (max-width:520px) { .hwr-row { grid-template-columns:1fr; gap:6px; padding:20px 0; } }
+    @media (prefers-reduced-motion:reduce) { .hwr > * { animation:none; } }
+    body.dark .hwr { color:var(--d-text); }
+    body.dark .hwr-row { border-top-color:var(--d-line-2); }
+    body.dark .hwr-text { color:var(--d-text-2); }
+    .hw-note[dir="rtl"] .hwr { font-family:'Doran', var(--font-body); }
+    .hw-note[dir="rtl"] .hwr-intro { font-size:17px; line-height:1.9; }
+    .hw-note[dir="rtl"] .hwr-text { font-size:14px; line-height:1.95; }
+    .hw-note.hw-editing > .hwr { display:none; }
     .hw-note p + p { margin-top:.45em; }
     body.dark .hw-note { color:var(--d-text); }
     .hw-w { display:inline-block; white-space:pre; }
@@ -5229,24 +5242,28 @@
     .xtl .tools-label { margin-bottom:0; }
     .xtl-list { list-style:none; margin:40px 0 0; padding:0 0 0 30px; position:relative; text-align:left; }
     .xtl-list::before { content:""; position:absolute; left:6px; top:16px; bottom:8px; border-left:1.5px dashed rgba(0,0,0,.14); }
-    .xtl-item { position:relative; padding-bottom:40px; opacity:0; transform:translateY(14px); transition:opacity .6s ease, transform .6s cubic-bezier(.2,.7,.2,1); }
+    .xtl-item { position:relative; padding-bottom:34px; opacity:0; transform:translateY(14px); transition:opacity .6s ease, transform .6s cubic-bezier(.2,.7,.2,1); }
     .xtl-item.in { opacity:1; transform:none; }
     .xtl-item:last-child { padding-bottom:0; }
-    .xtl-dot { position:absolute; left:-24px; top:15.5px; width:11px; height:11px; border-radius:50%; border:2px solid #1a1a1a; background:#fff; box-shadow:0 0 0 6px #fff; transform:translateX(-50%); }
+    .xtl-dot { position:absolute; left:-24px; top:12.5px; width:11px; height:11px; border-radius:50%; border:2px solid #1a1a1a; background:#fff; box-shadow:0 0 0 6px #fff; transform:translateX(-50%); }
     .xtl-item.now .xtl-dot { background:#1a1a1a; }
     /* Type set as the Brand list sets it: the company as the title (like
        .pli-title), the role under it (.pli-category), dates like .pli-year,
        the notes like .pli-desc - in the site's own font settings. */
     .xtl-co { display:flex; align-items:center; gap:12px; }
-    .xtl-title { font-family:var(--font-title); font-size:17px; font-weight:600; line-height:1.3; color:#1a1a1a; margin:0; }
+    .xtl-head { flex:1; min-width:0; }
+    .xtl-top { display:flex; align-items:baseline; justify-content:space-between; gap:4px 12px; flex-wrap:wrap; }
+    .xtl-how { color:#bfb6ab; }
+    body.dark .xtl-how { color:var(--d-text-3); opacity:.8; }
+    .xtl-title { font-family:var(--font-title); font-size:16px; font-weight:600; line-height:1.3; color:#1a1a1a; margin:0; }
     /* "Outsourced" after an agency's name: a quiet aside, smaller and lighter than the name. */
     .xtl-title .xtl-out { font-size:11.5px; font-weight:500; color:#b3aaa0; margin-left:4px; vertical-align:1px; }
     body.dark .xtl-title .xtl-out { color:var(--d-text-3); }
-    .xtl-cat { font-family:var(--font-body); font-size:12.5px; color:#a89e91; margin-top:4px; }
+    .xtl-cat { font-family:var(--font-body); font-size:12.5px; color:#a89e91; margin-top:2px; }
     /* Set like the avatars elsewhere on the site (.avg-avatar): a 42px white
        disc inside a white rim and a hairline ring, the mark drawn in ink.
        It stays put on hover; only the mark takes its colour. */
-    .xtl-co i { position:relative; width:42px; height:42px; box-sizing:border-box; border-radius:50%; background:#fff; border:3px solid #fff;
+    .xtl-co i { position:relative; width:36px; height:36px; box-sizing:border-box; border-radius:50%; background:#fff; border:3px solid #fff;
       box-shadow:0 0 0 1px rgba(0,0,0,.08); display:grid; place-items:center; color:#2a2a2a; flex:none; overflow:hidden; }
     .xtl-co i svg { width:19px; height:19px; }
     /* The whole symbol, contained and centred like an .avg-avatar logo, in
@@ -5254,18 +5271,23 @@
        the brands under them wait in grey for a hover. */
     .xtl-co i.xtl-logo img { max-width:80%; max-height:80%; width:auto; height:auto; object-fit:contain; display:block; }
     .xtl-co i.xtl-initial { font-weight:700; font-size:15px; line-height:1; font-style:normal; }
-    .xtl-date { display:flex; align-items:center; gap:6px; margin-top:10px; font-family:var(--font-body); font-size:11.5px; color:#b3aaa0; font-variant-numeric:tabular-nums; }
+    .xtl-date { font-family:var(--font-body); font-size:11.5px; color:#b3aaa0; font-variant-numeric:tabular-nums; white-space:nowrap; }
     .xtl-date svg { width:13px; height:13px; }
-    .xtl-date b { font-weight:500; color:#2e7d4f; background:rgba(46,125,79,.09); border-radius:99px; padding:1px 8px; font-size:11px; }
+    .xtl-date b { font-weight:500; color:#2e7d4f; }
     /* Still going, but remote and by the project: a quieter tag than the job held now. */
     .xtl-date b.xtl-remote { color:#4a5a78; background:rgba(74,90,120,.09); }
-    body.dark .xtl-date b { color:#7fd3a3; background:rgba(127,211,163,.12); }
+    body.dark .xtl-date b { color:#7fd3a3; }
     body.dark .xtl-date b.xtl-remote { color:#a9b6cf; background:rgba(169,182,207,.12); }
-    .xtl-pts { margin:12px 0 0; padding:0; list-style:none; font-family:var(--font-body); font-size:13.5px; line-height:1.55; color:#5a5148; }
-    .xtl-pts li { position:relative; padding-left:14px; }
-    .xtl-pts li::before { content:""; position:absolute; left:0; top:.72em; width:5px; height:1.5px; background:#bdbdbd; }
-    .xtl-sub { margin:56px 0 0; font:600 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing:.14em; text-transform:uppercase; color:rgba(82,82,82,.55); }
-    .xtl-sub + .xtl-list { margin-top:28px; }
+    .xtl-pts { margin:8px 0 0 48px; padding:0; list-style:none; font-family:var(--font-body); font-size:13px; line-height:1.6; color:#7a7067; }
+    .xtl-pts li { position:relative; }
+    .xtl-pts li + li { margin-top:2px; }
+    .xtl-item .xcl { margin-left:48px; }
+    /* On a phone the notes take the full width again. */
+    @media (max-width:520px) { .xtl-pts, .xtl-item .xcl { margin-left:0; } }
+    .xtl-sub { margin:48px 0 0; font:600 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing:.14em; text-transform:uppercase; color:rgba(82,82,82,.55); }
+    .xtl-sub + .xtl-list { margin-top:24px; }
+    .xtl .xtl-sub-first { margin-top:var(--xtl-label-gap, 24px); }
+    .xtl .xtl-sub-first + .xtl-list { margin-top:20px; }
     body.dark .xtl-list::before { border-color:var(--d-line-2); }
     body.dark .xtl-dot { border-color:var(--d-text); background:var(--d-bg); box-shadow:0 0 0 6px var(--d-bg); }
     body.dark .xtl-item.now .xtl-dot { background:var(--d-text); }
@@ -6359,12 +6381,6 @@ one keyframe at a time</div>
                aria-label="Brand timeline" onchange="setHomeView('list')">
         <span><span class="vsw-mark" id="hvtBrandIcon" aria-hidden="true"></span>Brand<i class="vsw-beta">timeline</i></span>
       </label>
-      <!-- Admin only, a trial: the Category grid with tabs in place of its section headings. -->
-      <label class="vsw-opt vsw-admin">
-        <input type="radio" name="home-view" value="tabs"
-               aria-label="Tabs (test)" onchange="setHomeView('tabs')">
-        <span>Tabs<i class="vsw-beta">test</i></span>
-      </label>
     </div>
     <div class="home-edit-hint">✎ Click text to edit &nbsp;·&nbsp; Drag to reorder &nbsp;·&nbsp; × to delete</div>
     <div id="home-sections" style="opacity:0;transition:opacity .3s ease"></div>
@@ -6461,6 +6477,7 @@ one keyframe at a time</div>
         <select id="brandModeSelect">
           <option value="lever">Grid + lever</option>
           <option value="sphere">Sphere only</option>
+          <option value="float">Floating (test)</option>
         </select>
       </label>
       <button type="button" class="brand-add-btn" id="brand-add-btn">+ Add logo</button>
@@ -6600,7 +6617,10 @@ one keyframe at a time</div>
       <div class="section-gap-handle xtl-label-handle" id="xtlLabelHandle" title="Drag to adjust spacing under the label">
         <svg viewBox="0 0 24 8"><line x1="2" y1="2" x2="22" y2="2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="2" y1="6" x2="22" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </div>
+      <div class="xtl-sub xtl-sub-first">now</div>
       <ol class="xtl-list" id="xtl-work"></ol>
+      <div class="xtl-sub">previously</div>
+      <ol class="xtl-list" id="xtl-past"></ol>
       <div class="xtl-sub">education</div>
       <ol class="xtl-list" id="xtl-edu"></ol>
     </section>
@@ -11650,7 +11670,7 @@ function renderWorkExp(items) {
   let leverOn = false, morph = 0, lastFrame = performance.now(), shownMode = '';
   const brandMode = () => {
     const m = (typeof _cachedSettings !== 'undefined' && _cachedSettings && _cachedSettings.brandMode) || 'lever';
-    return m === 'sphere' ? 'sphere' : 'lever';
+    return m === 'sphere' || m === 'float' ? m : 'lever';
   };
   const morphTarget = () => (brandMode() === 'sphere' || leverOn) ? 1 : 0;
   const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -11698,11 +11718,77 @@ function renderWorkExp(items) {
       k = end;
     }
   }
+  /* Floating (a test layout). No sphere and no depth: every logo is in
+     view at once, laid over a wide field the full width of the column, and
+     each one drifts on its own slow loop as if hanging in the air. They
+     lean away from the pointer as it passes. The field is as tall as the
+     logos need at the width there is, so a phone gets a taller field of
+     smaller logos rather than a squeezed one. Held still in edit mode. */
+  let floatAt = [], floatH = 0, floatW = 0, ptr = null;
+  const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  function floatSeed() {
+    const N = cells.length;
+    const W = grid.clientWidth || (wrap && wrap.clientWidth) || 340;
+    /* A fixed number of rows for the width (two on a wide column, three
+       or four on a phone), the logos shared out evenly between them, and
+       the rows set a half-step apart like a honeycomb. As the column
+       narrows the logos shrink rather than spill onto another row, so
+       none of them jumps from one end of the field to the other. */
+    const rows = Math.min(N, W >= 520 ? 2 : W >= 380 ? 3 : 4);
+    const counts = Array.from({ length: rows }, (_, r) => Math.floor(N / rows) + (r < N % rows ? 1 : 0));
+    const most = Math.max(...counts);
+    const sp = Math.min(70, (W - 8) / (most + .5)), S = Math.round(sp / 1.2);
+    const rowH = sp * .88, H = Math.round(rows * rowH + S * .45);
+    floatAt = [];
+    let i = 0;
+    counts.forEach((cnt, r) => {
+      const shift = rows > 1 ? (r % 2 ? sp / 4 : -sp / 4) : 0;
+      const y0 = -H / 2 + S * .225 + rowH / 2 + r * rowH;
+      for (let c = 0; c < cnt; c++, i++) {
+        floatAt.push({
+          x: -(cnt - 1) * sp / 2 + c * sp + shift, y: y0,
+          ax: 3 + rnd(i + 9) * 3, ay: 3.5 + rnd(i + 17) * 3.5,
+          fx: .00028 + rnd(i + 3) * .00022, fy: .00034 + rnd(i + 7) * .00024,
+          px: rnd(i + 21) * 6.28, py: rnd(i + 33) * 6.28, s: S,
+        });
+      }
+    });
+    floatH = H; floatW = W;
+    grid.style.height = H + 'px';
+  }
+  grid.addEventListener('pointermove', e => { const b = grid.getBoundingClientRect(); ptr = { x: e.clientX - b.left - b.width / 2, y: e.clientY - b.top - b.height / 2 }; });
+  grid.addEventListener('pointerleave', () => { ptr = null; });
+  function floatFrame(still) {
+    if (floatAt.length !== cells.length || Math.abs((grid.clientWidth || 0) - floatW) > 2) floatSeed();
+    const t = performance.now();
+    cells.forEach((cell, i) => {
+      const a = floatAt[i];
+      let x = a.x, y = a.y;
+      if (!still) { x += Math.sin(t * a.fx + a.px) * a.ax; y += Math.cos(t * a.fy + a.py) * a.ay; }
+      if (ptr && !still) {
+        const dx = x - ptr.x, dy = y - ptr.y, d = Math.hypot(dx, dy), R0 = 95;
+        if (d < R0 && d > .1) { const k = (1 - d / R0) ** 2 * 26; x += dx / d * k; y += dy / d * k; }
+      }
+      if (cell._fx === undefined) { cell._fx = x; cell._fy = y; }
+      cell._fx += (x - cell._fx) * .09; cell._fy += (y - cell._fy) * .09;
+      if (cell.style.width !== a.s + 'px') {
+        cell.style.width = cell.style.height = a.s + 'px'; cell.style.borderRadius = '50%';
+        cell.querySelectorAll('img').forEach(im => { im.style.width = ''; im.style.height = ''; im.style.maxWidth = ''; });
+      }
+      cell.style.transform = `translate(${cell._fx.toFixed(1)}px,${cell._fy.toFixed(1)}px) translate(-50%,-50%)`;
+      cell.style.zIndex = '';
+      cell.style.opacity = 1;
+    });
+  }
+
   function syncMode() {
     const m = brandMode();
     if (m === shownMode) return;
     shownMode = m;
     wrap.classList.toggle('bg-lever', m === 'lever');
+    wrap.classList.toggle('bg-float', m === 'float');
+    if (m === 'float') { wrap.classList.remove('bg-flat'); floatSeed(); }
+    else { grid.style.height = ''; cells.forEach(c => { c._fx = c._fy = undefined; }); }
     if (m === 'sphere') morph = 1;
     if (modeSel) modeSel.value = m;
   }
@@ -11720,7 +11806,7 @@ function renderWorkExp(items) {
   });
 
   grid.addEventListener('pointerdown', (e) => {
-    if (morph < .999) return;   // the wall does not spin
+    if (morph < .999 || shownMode === 'float') return;   // the wall and the field do not spin
     dragging = true;
     try { grid.setPointerCapture(e.pointerId); } catch (err) { /* unsupported in some browsers — drag still works without it, just loses the mouse if it leaves the circle */ }
     grid.style.cursor = 'grabbing';
@@ -11766,6 +11852,7 @@ function renderWorkExp(items) {
          be spun by hand to bring the far side round. */
       const editingSphere = !!document.querySelector('#sg-exp.exp-edit-on');
       syncMode();
+      if (shownMode === 'float') { lastFrame = performance.now(); floatFrame(editingSphere); return; }
       const now = performance.now(), dt = Math.min(64, now - lastFrame); lastFrame = now;
       const goal = morphTarget();
       if (morph !== goal) morph = goal > morph ? Math.min(goal, morph + dt / MORPH_MS) : Math.max(goal, morph - dt / MORPH_MS);
@@ -14596,8 +14683,6 @@ function renderHomeSections(sections) {
     return;
   }
 
-  if (homeView === 'tabs') { _renderHomeTabs(container, sections); return; }
-
   sections.forEach((sec, si) => {
     const label = document.createElement('div');
     label.className = 'sec-label';
@@ -14620,7 +14705,7 @@ function renderHomeSections(sections) {
   _homeGridsIn(container);
 }
 
-// One tile of the Category grid; shared by the Tabs trial view.
+// One tile of the Category grid.
 function _homeCardEl(card) {
       // Projects added from the Projects list view exist as cards only so the
       // list has somewhere to keep their name/meta — they were never meant to
@@ -14647,99 +14732,6 @@ function _homeCardEl(card) {
       if (card.hidden) el.dataset.hidden = 'true';
       el.innerHTML = `<div class="proj-thumb"${thumbBg}>${thumbImg}</div><div class="proj-title">${card.name}</div><div class="proj-sub">${card.sub||''}</div>`;
       return el;
-}
-
-/* Tabs (admin-only trial). A strip of tabs laid out like a timeline: All
-   first, then every board, each with its thumbnail. All is the Category
-   grid of every board; a board's tab shows that board's media right here,
-   with a link through to the board itself. Read-only: editing happens in
-   Category, which edit mode switches back to. */
-let _homeTab = 'all';
-function _renderHomeTabs(container, sections) {
-  const cards = sections.flatMap(sec => (sec.cards || []).filter(c => !c.listOnly && !c.hidden));
-  if (_homeTab !== 'all' && !cards.some(c => c.key === _homeTab)) _homeTab = 'all';
-
-  const rail = document.createElement('div');
-  rail.className = 'htab-rail';
-  const bar = document.createElement('div');
-  bar.className = 'htab-bar';
-  bar.setAttribute('role', 'tablist');
-  rail.appendChild(bar);
-  const body = document.createElement('div');
-  body.className = 'htab-body';
-
-  const mk = (id, name, thumb, bg) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'htab';
-    b.dataset.tab = id;
-    b.setAttribute('role', 'tab');
-    const th = document.createElement('span');
-    th.className = 'htab-th';
-    if (id === 'all') th.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>';
-    else if (thumb) { const im = document.createElement('img'); im.src = thumb; im.alt = ''; im.loading = 'lazy'; th.appendChild(im); if (bg) th.style.background = bg; }
-    else th.textContent = (name || '?').charAt(0);
-    const lbl = document.createElement('span');
-    lbl.className = 'htab-name';
-    lbl.textContent = name;
-    b.append(th, lbl);
-    b.addEventListener('click', () => { if (_homeTab === id) return; _homeTab = id; fill(true); });
-    return b;
-  };
-  bar.appendChild(mk('all', 'All'));
-  cards.forEach(c => bar.appendChild(mk(c.key, c.name, c.thumb, c.bg)));
-
-  function fill(scroll) {
-    body.innerHTML = '';
-    bar.querySelectorAll('.htab').forEach(x => { const on = x.dataset.tab === _homeTab; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
-    const on = bar.querySelector('.htab.on');
-    if (scroll && on) on.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-    if (_homeTab === 'all') {
-      const grid = document.createElement('div');
-      grid.className = 'card-grid sg';
-      cards.forEach(c => grid.appendChild(_homeCardEl(c)));
-      body.appendChild(grid);
-      requestAnimationFrame(() => { grid.classList.remove('run'); void grid.offsetWidth; grid.classList.add('run'); });
-      return;
-    }
-    const card = cards.find(c => c.key === _homeTab);
-    const head = document.createElement('div');
-    head.className = 'htab-head';
-    head.innerHTML = '<div><div class="htab-title"></div><div class="htab-sub"></div></div><button type="button" class="htab-open">Open board →</button>';
-    head.querySelector('.htab-title').textContent = card.name;
-    head.querySelector('.htab-sub').textContent = card.sub || '';
-    head.querySelector('.htab-open').onclick = () => openProject(card.key);
-    body.appendChild(head);
-    const media = listMediaFor(card.key, card.thumb);
-    const wall = document.createElement('div');
-    wall.className = 'htab-wall';
-    if (!media.length) wall.innerHTML = '<div class="htab-empty">Nothing on this board yet.</div>';
-    media.forEach((m, i) => {
-      const tile = document.createElement('div');
-      tile.className = 'htab-tile';
-      tile.style.setProperty('--i', i);
-      if (m.w && m.h) tile.style.aspectRatio = m.w + ' / ' + m.h;
-      let el;
-      if (m.type === 'video') {
-        el = document.createElement('video');
-        el.muted = true; el.loop = true; el.playsInline = true; el.autoplay = true; el.preload = 'metadata';
-        el.src = m.src;
-      } else {
-        el = document.createElement('img');
-        el.loading = 'lazy'; el.alt = ''; el.src = m.src;
-      }
-      tile.appendChild(el);
-      tile.addEventListener('click', () => openProject(card.key));
-      wall.appendChild(tile);
-    });
-    body.appendChild(wall);
-  }
-
-  container.appendChild(rail);
-  container.appendChild(body);
-  fill(false);
-  requestAnimationFrame(() => { const on = bar.querySelector('.htab.on'); if (on) bar.scrollLeft = on.offsetLeft - bar.clientWidth / 2 + on.offsetWidth / 2; });
-  _homeGridsIn(container);
 }
 
 function _homeGridsIn(container) {
@@ -15820,10 +15812,6 @@ function _updateHomeEditUI() {
   document.getElementById('editLabel').textContent = editMode ? 'Done' : 'Edit';
   const homeEl = document.getElementById('view-home');
   homeEl.classList.toggle('home-edit', editMode);
-  // The Tabs trial shows part of the grid, and the grid's save rebuilds
-  // every section from what is on screen, so editing happens in Category.
-  if (editMode && homeView === 'tabs') setHomeView('grid');
-
   // The Projects list has its own editing — three inline fields, saved by
   // saveProjectsListEdits — and none of the card drag/rename/delete wiring
   // below applies to it, so it takes this branch and stops here.
@@ -21318,8 +21306,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let faFont = DEFAULT_FA_FONT;
   // How the note is set (whoAmI.style): the index-card drawer, or the plain
   // handwritten note it was before. Picked in edit mode.
-  const STYLES = { drawer: 'Drawer', note: 'Note' };
-  let style = 'drawer';
+  const STYLES = { rows: 'Rows', drawer: 'Drawer', note: 'Note' };
+  let style = 'rows';
   try { if (localStorage.getItem('hwLang') === 'fa') lang = 'fa'; } catch (e) {}
 
   const parse = src => {
@@ -21491,10 +21479,48 @@ document.addEventListener('DOMContentLoaded', () => {
   }, true);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => requestAnimationFrame(lineUpAll));
 
+  /* Rows: an editorial layout. The first answer is set large as the
+     introduction; every paragraph after it is a row, a short coloured
+     label on the left and the paragraph on the right, a hairline between
+     rows. Plain type, no pen; the rows rise in one after another when the
+     section comes into view. A question paragraph names the next row. */
+  const ROWS = { en: ['Origin', 'Since then', 'Beyond', 'More'], fa: ['شروع', 'از اون موقع', 'بیشتر', 'و بعد'] };
+  function renderRows(sources) {
+    const labels = ROWS[lang] || ROWS.en;
+    const wrap = document.createElement('div');
+    wrap.className = 'hwr';
+    let intro = null, nextLabel = null, n = 0, k = 0;
+    sources.forEach(src => {
+      const txt = plainOf(src);
+      if (isQ(src)) { if (intro) nextLabel = txt.replace(/[?؟]\s*$/, ''); return; }
+      if (!intro) {
+        intro = document.createElement('p');
+        intro.className = 'hwr-intro';
+        intro.textContent = txt;
+        intro.style.setProperty('--k', k++);
+        wrap.append(intro);
+        return;
+      }
+      const row = document.createElement('div');
+      row.className = 'hwr-row';
+      row.style.setProperty('--k', k++);
+      const h = document.createElement('div');
+      h.className = 'hwr-label';
+      h.textContent = nextLabel || labels[Math.min(n, labels.length - 1)];
+      const p = document.createElement('p');
+      p.className = 'hwr-text';
+      p.textContent = txt;
+      row.append(h, p);
+      wrap.append(row);
+      nextLabel = null; n++;
+    });
+    note.insertBefore(wrap, note.querySelector('.hw-edit'));
+  }
+
   // Writes the note out from markup, replacing whatever is there.
   function render() {
     requestAnimationFrame(() => requestAnimationFrame(lineUpAll));
-    note.querySelectorAll(':scope > p, :scope > .fq').forEach(n => n.remove());
+    note.querySelectorAll(':scope > p, :scope > .fq, :scope > .hwr').forEach(n => n.remove());
     // Persian is wiped on right to left, the way it is written.
     const rtl = lang === 'fa', W = rtl ? 'hw-write-rtl' : 'hw-write';
     note.dir = rtl ? 'rtl' : 'ltr';
@@ -21502,6 +21528,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const L = FQ[lang] || FQ.en;
     const sources = texts[lang].split(/\n\s*\n/).map(s => s.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
     if (style === 'note') { renderNote(sources, W); return; }
+    if (style === 'rows') { renderRows(sources); return; }
     const cards = toCards(sources, L);
     const n = cards.length;
 
@@ -21574,7 +21601,10 @@ document.addEventListener('DOMContentLoaded', () => {
     marker = (saved && saved.marker) || DEFAULT_MARKER;
     faFont = (saved && FA_FONTS[saved.faFont]) ? saved.faFont : DEFAULT_FA_FONT;
     const styleBefore = style;
-    style = (saved && STYLES[saved.style]) ? saved.style : 'drawer';
+    // Kept as whoAmI.layout: the older whoAmI.style held "drawer" for
+    // everyone, and Rows is meant to be what shows until something else
+    // is picked.
+    style = (saved && STYLES[saved.layout]) ? saved.layout : 'rows';
     langs = { en: !(saved && saved.langs && saved.langs.en === false), fa: !(saved && saved.langs && saved.langs.fa === false) };
     paintFont();
     paintMarker();
@@ -21735,7 +21765,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function save() {
     if (typeof _cachedSettings === 'undefined') return;
     if (!_cachedSettings) _cachedSettings = {};
-    _cachedSettings.whoAmI = { text: texts.en, textFa: texts.fa, marker, faFont, style, langs };
+    _cachedSettings.whoAmI = { text: texts.en, textFa: texts.fa, marker, faFont, layout: style, langs };
     if (typeof saveSettings === 'function') saveSettings();
   }
 
@@ -21863,12 +21893,23 @@ document.addEventListener('DOMContentLoaded', () => {
       `<li class="xtl-pt-add-li"><button type="button" class="xtl-pt-add">+ Add line</button>` +
       (_cachedSettings && _cachedSettings.xpPts && _cachedSettings.xpPts[e.co] ? `<button type="button" class="xtl-pt-reset">Reset</button>` : '') + `</li></ul>`;
   };
+  const isNow = e => /Present/.test(e.date);
   const item = e => {
-    const now = /Present/.test(e.date) && !e.remote;   // the job held now
-    return `<li class="xtl-item${now ? ' now' : ''}"><span class="xtl-dot" aria-hidden="true"></span>
-      <div class="xtl-co">${mark(e)}<div><h3 class="xtl-title">${e.edu ? esc(e.role) : esc(e.co).replace(/\s*\((Outsourced)\)$/, ' <span class="xtl-out">$1</span>')}</h3><div class="xtl-cat">${esc(e.edu ? e.co : e.role)}</div></div></div>
-      <div class="xtl-date">${cal}<span>${esc(e.date)}</span>${e.badge ? `<b class="${e.remote ? 'xtl-remote' : ''}">${esc(e.badge)}</b>` : ''}</div>
+    // Still going goes without a pill (it sits under "now"); how it is done,
+    // remote and by the project, is a quiet aside after the role.
+    const how = e.remote && e.badge ? e.badge.replace(/^Ongoing\s*·\s*/, '') : '';
+    return `<li class="xtl-item${isNow(e) ? ' now' : ''}"><span class="xtl-dot" aria-hidden="true"></span>
+      <div class="xtl-co">${mark(e)}<div class="xtl-head">
+        <div class="xtl-top"><h3 class="xtl-title">${e.edu ? esc(e.role) : esc(e.co).replace(/\s*\((Outsourced)\)$/, ' <span class="xtl-out">$1</span>')}</h3><span class="xtl-date">${esc(e.date).replace(/Present/, '<b>Present</b>')}</span></div>
+        <div class="xtl-cat">${esc(e.edu ? e.co : e.role)}${how ? `<span class="xtl-how"> · ${esc(how)}</span>` : ''}</div>
+      </div></div>
       ${e.edu ? '' : ptsHtml(e)}${clients(e)}</li>`;
+  };
+  // What came before, latest first by when it ended.
+  const MON = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+  const ended = e => {
+    const m = e.date.split('–').pop().trim().match(/([A-Z][a-z]{2})?\s*(\d{4})/);
+    return m ? +m[2] * 12 + (m[1] ? MON[m[1]] || 0 : 11) : 0;
   };
 
   /* The brands an agency role reached, after 21st.dev's "Animated File Tree"
@@ -21913,8 +21954,10 @@ document.addEventListener('DOMContentLoaded', () => {
     </div>`;
   };
 
-  const w = document.getElementById('xtl-work'), d = document.getElementById('xtl-edu');
-  if (!w || !d) return;
+  const w0 = document.getElementById('xtl-work'), p = document.getElementById('xtl-past'), d = document.getElementById('xtl-edu');
+  if (!w0 || !p || !d) return;
+  // Edit-mode clicks and typing are caught for both work lists at once.
+  const w = w0.closest('.xtl') || w0;
 
   // Edit mode: a click on any mark swaps it through the shared picker.
   // Caught on the way down, so it doesn't also fold a client tree.
@@ -21966,7 +22009,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function render() {
   xclSeq = 0;
-  w.innerHTML = work.map(item).join('');
+  w0.innerHTML = work.filter(isNow).map(item).join('');
+  p.innerHTML = work.filter(e => !isNow(e)).sort((a, b) => ended(b) - ended(a)).map(item).join('');
   d.innerHTML = edu.map(item).join('');
 
   const NS = 'http://www.w3.org/2000/svg';
